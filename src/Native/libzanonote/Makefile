@@ -1,8 +1,11 @@
 INC_DIRS = -I. -Icontrib/epee/include
 CFLAGS = -g -Wall -O3 -fPIC -Wno-comment -DNDEBUG -DDISABLE_PFR_SERIALIZATION_SELFCHECK -DUSE_OPEN_SSL_FOR_ECDSA -Ofast -funroll-loops -fvariable-expansion-in-unroller -ftree-loop-if-convert-stores -fmerge-all-constants -fbranch-target-load-optimize2 -g3 -std=gnu17 $(CPU_FLAGS) $(INC_DIRS) -march=native
 CXXFLAGS = -g -Wall -O3 -fPIC -Wno-reorder -Wno-comment -DNDEBUG -DDISABLE_PFR_SERIALIZATION_SELFCHECK -DUSE_OPEN_SSL_FOR_ECDSA -Ofast -s -funroll-loops -fvariable-expansion-in-unroller -ftree-loop-if-convert-stores -fmerge-all-constants -fbranch-target-load-optimize2 -g3 -std=gnu++17 $(CPU_FLAGS) $(INC_DIRS) -march=native
-LDFLAGS = -shared
-LDLIBS = -lboost_date_time -lboost_filesystem -lboost_locale -lboost_serialization -lboost_system -lcrypto -lssl -lz
+# Keep only code reachable from the Miningcore C API in these partial upstream sources.
+CFLAGS += -ffunction-sections -fdata-sections
+CXXFLAGS += -ffunction-sections -fdata-sections
+LDFLAGS = -shared -Wl,--gc-sections,--version-script=exports.map -Wl,-z,defs
+LDLIBS = -lboost_date_time -lboost_filesystem -lboost_locale -lboost_serialization -lboost_system -lcrypto -lssl -lz -pthread
 TARGET  = libzanonote.so
 
 OBJECTS = exports.o \
@@ -25,8 +28,8 @@ OBJECTS = exports.o \
 
 all: $(TARGET)
 
-$(TARGET): $(OBJECTS)
-	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+$(TARGET): $(OBJECTS) exports.map
+	$(CXX) $(LDFLAGS) -o $@ $(OBJECTS) $(LDLIBS)
 
 .PHONY: clean
 
