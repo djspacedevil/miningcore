@@ -1,10 +1,10 @@
 CFLAGS = -g -Wall -c -fPIC -O2 -Wno-pointer-sign -Wno-char-subscripts -Wno-unused-variable -Wno-unused-function -Wno-strict-aliasing -Wno-discarded-qualifiers -Wno-unused-const-variable $(CPU_FLAGS) $(HAVE_FEATURE)
 CXXFLAGS = -g -Wall -fPIC -fpermissive -O2 -Wno-char-subscripts -Wno-unused-variable -Wno-unused-function -Wno-strict-aliasing -Wno-sign-compare -std=c++11 $(CPU_FLAGS) $(HAVE_FEATURE)
-LDFLAGS = -shared
-LDLIBS = -lsodium
+LDFLAGS = -shared -Wl,-z,defs
+LDLIBS = -lsodium -lcrypto -pthread
 TARGET  = libmultihash.so
 
-OBJECTS = bcrypt.o blake.o c11.o dcrypt.o fresh.o lane.o \
+OBJECTS = allium.o bcrypt.o blake.o c11.o dcrypt.o fresh.o lane.o \
 	fugue.o groestl.o hefty1.o jh.o keccak.o neoscrypt.o exports.o nist5.o quark.o qubit.o s3.o scryptn.o \
 	sha256csm.o hmq17.o phi.o \
 	sha3/aes_helper.o sha3/hamsi.o sha3/hamsi_helper.o sha3/sph_blake.o sha3/sph_bmw.o sha3/sph_cubehash.o \
@@ -21,7 +21,7 @@ OBJECTS = bcrypt.o blake.o c11.o dcrypt.o fresh.o lane.o \
 	Lyra2.o Lyra2RE.o Sponge.o geek.o  \
 	heavyhash/heavyhash.o heavyhash/keccak_tiny.o \
 	verthash/tiny_sha3/sha3.o verthash/h2.o \
-	equi/util.o equi/support/cleanse.o equi/random.o \
+	equi/util.o equi/utilstrencodings.o equi/support/cleanse.o equi/random.o \
 	equi/uint256.o equi/arith_uint256.o equi/crypto/hmac_sha512.o \
 	equi/crypto/sha1.o equi/crypto/sha512.o equi/crypto/sha256.o \
 	equi/crypto/hmac_sha256.o equi/crypto/equihash.o equi/crypto/ripemd160.o \
