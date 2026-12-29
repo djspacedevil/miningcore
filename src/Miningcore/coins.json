@@ -805,9 +805,7 @@
                 }
             ]
         },
-        "blockTemplateRpcExtraParams": [
-            "skein"
-        ],
+        "blockTemplateRpcExtraParams": [],
         "explorerBlockLink": "",
         "explorerTxLink": "",
         "explorerAccountLink": ""
