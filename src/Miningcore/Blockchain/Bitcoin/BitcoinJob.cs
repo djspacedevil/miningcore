@@ -149,7 +149,7 @@ public class BitcoinJob
 
     protected virtual void AppendCoinbaseFinal(BitcoinStream bs)
     {
-        if(!string.IsNullOrEmpty(txComment))
+        if(coin.SupportsCoinbaseTxComment && !string.IsNullOrEmpty(txComment))
         {
             var data = Encoding.ASCII.GetBytes(txComment);
             bs.ReadWriteAsVarString(ref data);

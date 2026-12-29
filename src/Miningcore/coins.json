@@ -231,6 +231,8 @@
         "explorerAccountLink": "https://openchains.info/coin/australiacash/address/{0}"
     },
     "axe": {
+        "coinbaseTxVersion": 2,
+        "supportsCoinbaseTxComment": false,
         "name": "Axe",
         "canonicalName": "Axe",
         "symbol": "AXE",
@@ -461,6 +463,7 @@
         "explorerAccountLink": "https://explorer.bitflate.org/address/{0}"
     },
     "bolivarcoin": {
+        "supportsCoinbaseTxComment": false,
         "name": "Bolivarcoin",
         "canonicalName": "Bolivarcoin",
         "symbol": "BOLI",
@@ -782,6 +785,7 @@
         "explorerAccountLink": "https://chainz.cryptoid.info/dgb/address.dws?{0}.htm"
     },
     "woodcoin": {
+        "supportsCoinbaseTxComment": false,
         "name": "Woodcoin",
         "canonicalName": "woodcoin",
         "symbol": "LOG",
@@ -805,9 +809,7 @@
                 }
             ]
         },
-        "blockTemplateRpcExtraParams": [
-            "skein"
-        ],
+        "blockTemplateRpcExtraParams": [],
         "explorerBlockLink": "",
         "explorerTxLink": "",
         "explorerAccountLink": ""
@@ -3354,6 +3356,7 @@
         "explorerAccountLink": "https://verge-blockchain.info/address/{0}"
     },
     "verge-scrypt": {
+        "supportsCoinbaseTxComment": false,
         "name": "Verge-Scrypt",
         "canonicalName": "Verge",
         "symbol": "XVG",
@@ -3431,6 +3434,7 @@
         "explorerAccountLink": "https://verge-blockchain.info/address/{0}"
     },
     "verge-blake": {
+        "supportsCoinbaseTxComment": false,
         "name": "Verge Blake",
         "canonicalName": "Verge",
         "symbol": "XVG",
