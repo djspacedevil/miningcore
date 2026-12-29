@@ -58,7 +58,7 @@ build_library libnexapow
 build_randomx() {
     checkout_source "$1" "$2" "$3"
     cmake -S "$scratch/$2" -B "$scratch/$2/build" -DARCH=native \
-        -DCMAKE_C_FLAGS=-Wa,--noexecstack -DCMAKE_CXX_FLAGS=-Wa,--noexecstack
+        -DCMAKE_C_FLAGS=-Wa,--noexecstack -DCMAKE_CXX_FLAGS="-Wa,--noexecstack -include cstdint"
     cmake --build "$scratch/$2/build"
     cp "$scratch/$2/build/librandomx.a" "../Native/$2/"
     build_library "$2"
