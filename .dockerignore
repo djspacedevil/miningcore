@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!src/
+!src/**
+!libs/
+!libs/**
+**/bin/
+**/obj/
+**/.idea/
+**/config.json
+**/config2.json
+**/config_prod.json
+**/*.pfx
+**/*.key

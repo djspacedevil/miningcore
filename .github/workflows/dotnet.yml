@@ -6,25 +6,31 @@ on:
   pull_request:
     branches: [ master, dev ]
 
+  schedule:
+    - cron: '15 5 * * 1'
+
+permissions:
+  contents: read
+
 jobs:
   build:
 
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v2
+      uses: actions/checkout@v7
       with:
-        fetch-depth: 0    
+        fetch-depth: 0
     - name: Install Build dependencies
-      run: sudo apt-get install -y cmake cmake ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libgmp-dev
+      run: sudo apt-get update && sudo apt-get install -y cmake clang libc++-dev zlib1g-dev libzmq3-dev ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libgmp-dev
     - name: Setup .NET
-      uses: actions/setup-dotnet@v2
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: 6.0.x
+        dotnet-version: 10.0.x
     - name: Restore dependencies
-      run: dotnet restore src
+      run: dotnet restore src -p:NuGetAuditMode=all -warnaserror:NU1901,NU1902,NU1903,NU1904,NU1900
     - name: Build
-      run: dotnet build --no-restore src
+      run: MAKEFLAGS=-j2 dotnet build --no-restore src
     - name: Test
       run: dotnet test --logger:"console;verbosity=detailed" --no-build --verbosity normal src

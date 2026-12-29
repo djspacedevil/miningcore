@@ -46,6 +46,7 @@ public class BitcoinJob
     // GetJobParams related properties
 
     protected object[] jobParams;
+    private object[] cleanJobParams;
     protected string previousBlockHashReversedHex;
     protected Money rewardToPool;
     protected Transaction txOut;
@@ -785,13 +786,13 @@ public class BitcoinJob
             BlockTemplate.CurTime.ToStringHex8(),
             false
         };
+
+        // Notifications can still be queued when another worker requests a refresh.
+        cleanJobParams = (object[]) jobParams.Clone();
+        cleanJobParams[^1] = true;
     }
 
-    public object GetJobParams(bool isNew)
-    {
-        jobParams[^1] = isNew;
-        return jobParams;
-    }
+    public object GetJobParams(bool isNew) => isNew ? cleanJobParams : jobParams;
 
     public virtual (Share Share, string BlockHex) ProcessShare(StratumConnection worker,
         string extraNonce2, string nTime, string nonce, string versionBits = null)

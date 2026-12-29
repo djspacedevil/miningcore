@@ -37,12 +37,37 @@ public class ApiCoinConfig
     public string CanonicalName { get; set; }
 }
 
+public class ApiPoolPayoutSchemeConfig
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Factor { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? BlockFinderPercentage { get; init; }
+
+    internal static ApiPoolPayoutSchemeConfig FromConfig(PoolPaymentProcessingConfig config)
+    {
+        var token = config.PayoutSchemeConfig;
+        var hasBonus = config.PayoutScheme == PayoutScheme.PPLNSBF;
+        if(!hasBonus && token == null)
+            return null;
+
+        return new ApiPoolPayoutSchemeConfig
+        {
+            Factor = (token as JObject)?.GetValue("factor", StringComparison.OrdinalIgnoreCase)?.Value<decimal?>(),
+            BlockFinderPercentage = hasBonus
+                ? Payments.PaymentSchemes.PPLNSBFPaymentScheme.GetBlockFinderPercentage(token)
+                : null
+        };
+    }
+}
+
 public class ApiPoolPaymentProcessingConfig
 {
     public bool Enabled { get; set; }
     public decimal MinimumPayment { get; set; } // in pool-base-currency (ie. Bitcoin, not Satoshis)
     public string PayoutScheme { get; set; }
-    public JToken PayoutSchemeConfig { get; set; }
+    public ApiPoolPayoutSchemeConfig PayoutSchemeConfig { get; set; }
 
     [Newtonsoft.Json.JsonExtensionData]
     public IDictionary<string, object> Extra { get; set; }

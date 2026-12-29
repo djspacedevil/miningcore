@@ -1,15 +1,16 @@
-FROM mcr.microsoft.com/dotnet/sdk:6.0-jammy as BUILDER
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS BUILDER
 WORKDIR /app
 RUN apt-get update && \
-    apt-get -y install cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev
-COPY . .
+    apt-get -y install python3 git cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev
+COPY src ./src
+COPY libs ./libs
 WORKDIR /app/src/Miningcore
-RUN dotnet publish -c Release --framework net6.0 -o ../../build
+RUN dotnet publish -c Release --framework net10.0 -p:DisableGitVersionTask=true -o ../../build
 
-FROM mcr.microsoft.com/dotnet/aspnet:6.0-jammy
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
 WORKDIR /app
 RUN apt-get update && \
-    apt-get install -y libzmq5 libzmq3-dev libsodium-dev curl && \
+    apt-get install -y libzmq5 libsodium23 libgmp10 curl && \
     apt-get clean
 EXPOSE  4000-4090
 COPY --from=BUILDER /app/build ./

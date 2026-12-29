@@ -166,11 +166,7 @@ public class PayoutManager : BackgroundService
 
                 await cf.RunTx(async (con, tx) =>
                 {
-                    if(!block.Effort.HasValue)  // fill block effort if empty
-                        await CalculateBlockEffortAsync(pool, poolConfig, block, handler, ct);
-
-                    if(!block.MinerEffort.HasValue)  // fill block miner effort if empty
-                        await CalculateMinerEffortAsync(pool, poolConfig, block, handler, ct);
+                    await CalculateEffortsAsync(con, blockRepo, shareRepo, poolConfig.Id, block, handler.AdjustBlockEffort, ct);
 
                     switch(block.Status)
                     {
@@ -226,53 +222,32 @@ public class PayoutManager : BackgroundService
         return Task.CompletedTask;
     }
 
-    private async Task CalculateBlockEffortAsync(IMiningPool pool, PoolConfig poolConfig, Block block, IPayoutHandler handler, CancellationToken ct)
+    internal static async Task CalculateEffortsAsync(System.Data.IDbConnection con, IBlockRepository blocks,
+        IShareRepository shares, string poolId, Block block, Func<double, double> adjust, CancellationToken ct)
     {
-        // get share date-range
-        var from = DateTime.MinValue;
-        var to = block.Created;
+        if(block.Effort.HasValue && block.MinerEffort.HasValue)
+            return;
 
-        // get last block for pool
-        var lastBlock = await cf.Run(con => blockRepo.GetBlockBeforeAsync(con, poolConfig.Id, new[]
+        // Both metrics describe the same pool round, even when the previous finder was different.
+        var previous = await blocks.GetBlockBeforeAsync(con, poolId, new[]
         {
-            BlockStatus.Confirmed,
-            BlockStatus.Orphaned,
-            BlockStatus.Pending,
-        }, block.Created));
+            BlockStatus.Confirmed, BlockStatus.Orphaned, BlockStatus.Pending
+        }, block.Created);
+        var from = previous?.Created ?? DateTime.MinValue;
 
-        if(lastBlock != null)
-            from = lastBlock.Created;
-
-        block.Effort = await cf.Run(con =>
-            shareRepo.GetEffectiveAccumulatedShareDifficultyBetweenAsync(con, pool.Config.Id, from, to, ct));
-
-        if(block.Effort.HasValue)
-            block.Effort = handler.AdjustBlockEffort(block.Effort.Value);
-    }
-
-    private async Task CalculateMinerEffortAsync(IMiningPool pool, PoolConfig poolConfig, Block block, IPayoutHandler handler, CancellationToken ct)
-    {
-        // get share date-range
-        var from = DateTime.MinValue;
-        var to = block.Created;
-
-	var miner = block.Miner;
-
-        // get last block for pool
-        var lastBlock = await cf.Run(con => blockRepo.GetMinerBlockBeforeAsync(con, poolConfig.Id, miner, new[]
+        if(!block.Effort.HasValue)
         {
-            BlockStatus.Confirmed,
-            BlockStatus.Orphaned,
-            BlockStatus.Pending,
-        }, block.Created, ct));
+            var effort = await shares.GetEffectiveAccumulatedShareDifficultyBetweenAsync(con, poolId, from, block.Created, ct);
+            if(effort.HasValue)
+                block.Effort = adjust(effort.Value);
+        }
 
-        if(lastBlock != null)
-            from = lastBlock.Created;
-
-	block.MinerEffort = await cf.Run(con => shareRepo.GetMinerShareDifficultyBetweenAsync(con, pool.Config.Id, miner, from, to, ct));
-
-        if(block.MinerEffort.HasValue)
-            block.MinerEffort = handler.AdjustBlockEffort(block.MinerEffort.Value);
+        if(!block.MinerEffort.HasValue)
+        {
+            var effort = await shares.GetMinerShareDifficultyBetweenAsync(con, poolId, block.Miner, from, block.Created, ct);
+            if(effort.HasValue)
+                block.MinerEffort = adjust(effort.Value);
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

@@ -15,6 +15,65 @@ namespace Miningcore.Tests.Blockchain.Bitcoin;
 public class BitcoinJobTests : TestBase
 {
     [Fact]
+    public void Emark_Recognizes_Block_With_Rolled_Version()
+    {
+        var (job, worker) = CreateJob(coinId: "emark");
+        worker.ContextAs<BitcoinWorkerContext>().VersionRollingMask = 0x1fffe000;
+        var (share, hex) = job.ProcessShare(worker, "01000000", "63445774", "51036775", "00002000");
+        Assert.True(share.IsBlockCandidate);
+        Assert.StartsWith("00200020", hex);
+        Assert.Equal(64, share.BlockHash.Length);
+    }
+
+    [Fact]
+    public void Clean_Notification_Survives_Concurrent_Refresh()
+    {
+        var (job, _) = CreateJob();
+        var clean = (object[]) job.GetJobParams(true);
+        var refresh = (object[]) job.GetJobParams(false);
+        Assert.True((bool) clean[^1]);
+        Assert.False((bool) refresh[^1]);
+        Assert.Equal(clean[0], refresh[0]);
+    }
+
+    [Fact]
+    public void Worker_Keeps_Recent_Jobs_And_Rejects_Evicted_Ones()
+    {
+        var context = new BitcoinWorkerContext();
+        var first = CreateJob("one").Item1;
+        var second = CreateJob("two").Item1;
+        context.AddJob(first, 2);
+        context.AddJob(second, 2);
+        context.AddJob(second, 2);
+        Assert.Same(first, context.GetJob("one"));
+        context.AddJob(CreateJob("three").Item1, 2);
+        Assert.Null(context.GetJob("one"));
+        Assert.Same(second, context.GetJob("two"));
+        Assert.Null(context.GetJob("unknown"));
+    }
+
+    [Fact]
+    public void Emark_Preserves_Daemon_Compatibility()
+    {
+        var coin = Assert.IsType<BitcoinTemplate>(ModuleInitializer.CoinTemplates["emark"]);
+        Assert.True(coin.IsPseudoPoS);
+        Assert.True(coin.HasBrokenSendMany);
+        Assert.Equal(2u, coin.CoinbaseTxVersion);
+    }
+
+    [Fact]
+    public void Version_Rolling_Enforces_Negotiated_Mask()
+    {
+        var (job, worker) = CreateJob();
+        worker.ContextAs<BitcoinWorkerContext>().VersionRollingMask = 0x1fffe000;
+        var error = Assert.Throws<StratumException>(() =>
+            job.ProcessShare(worker, "01000000", "63445774", "51036775", "00000001"));
+        Assert.Contains("mask violation", error.Message);
+        var (share, _) = job.ProcessShare(worker, "01000000", "63445774", "51036775", "00000000");
+        Assert.True(share.IsBlockCandidate);
+    }
+
+    [Fact]
     public void Process_Valid_Block()
     {
         var (job, worker) = CreateJob();
@@ -89,13 +148,17 @@ public class BitcoinJobTests : TestBase
         Assert.ThrowsAny<StratumException>(()=> job.ProcessShare(worker, extraNonce2, nTime, nonce));
     }
 
-    private (BitcoinJob, StratumConnection) CreateJob()
+    private (BitcoinJob, StratumConnection) CreateJob(string id = "1", string coinId = "dash")
     {
         var job = new BitcoinJob();
-        var coin = (BitcoinTemplate) ModuleInitializer.CoinTemplates["dash"];
+        var coin = (BitcoinTemplate) ModuleInitializer.CoinTemplates[coinId];
         var pc = new PoolConfig { Template = coin };
 
         var blockTemplate = JsonConvert.DeserializeObject<Miningcore.Blockchain.Bitcoin.DaemonResponses.BlockTemplate>("{\"version\":536870912,\"previousBlockhash\":\"0000011a86a1ad3609e5359b6b6411a1654108ee7c1afc003dec23b5a0400e4b\",\"coinbaseValue\":1801475949,\"target\":\"000001d771000000000000000000000000000000000000000000000000000000\",\"nonceRange\":\"00000000ffffffff\",\"curTime\":1665423220,\"bits\":\"1e01d771\",\"height\":813750,\"transactions\":[],\"coinbaseAux\":{\"flags\":null},\"default_witness_commitment\":null,\"capabilities\":[\"proposal\"],\"rules\":[\"csv\",\"dip0001\",\"bip147\",\"dip0003\",\"dip0008\",\"realloc\",\"dip0020\",\"dip0024\"],\"vbavailable\":{},\"vbrequired\":0,\"longpollid\":\"0000011a86a1ad3609e5359b6b6411a1654108ee7c1afc003dec23b5a0400e4b814670\",\"mintime\":1665422408,\"mutable\":[\"time\",\"transactions\",\"prevblock\"],\"sigoplimit\":40000,\"sizelimit\":2000000,\"previousbits\":\"1e01bee4\",\"masternode\":[{\"payee\":\"yVXDAM73Tg6A44Bm3qduXsMCYxzuqBCT48\",\"script\":\"76a91464f2b2b84f62d68a2cd7f7f5fb2b5aa75ef716d788ac\",\"amount\":1080885569}],\"masternode_payments_started\":true,\"masternode_payments_enforced\":true,\"superblock\":[],\"superblocks_started\":true,\"superblocks_enabled\":true,\"coinbase_payload\":\"0200b66a0c00fbab6816312c05803d026cce30fec0332c059f66e421ab0bf65b96ea9efb8a22e12cfc31666208b47a006e5b74f95a4c0797b6bc620ea1cc07cb53616e547302\"}", jsonSerializerSettings);
+        // Reuse the deterministic fixture with a permissive synthetic target.
+        if(coinId == "emark")
+            blockTemplate.Target = "7" + new string('f', 63);
+
         var clock = MockMasterClock.FromTicks(638010200200475015);
         var poolAddressDestination = BitcoinUtils.AddressToDestination("yNkA6gVSPqKzW6WmJtTazRLKbSkQA5ND2h", Network.TestNet);
         var network = Network.GetNetwork("testnet");
@@ -111,7 +174,7 @@ public class BitcoinJobTests : TestBase
         var worker = new StratumConnection(new NullLogger(LogManager.LogFactory), container.Resolve<RecyclableMemoryStreamManager>(), clock, "1", false);
         worker.SetContext(context);
 
-        job.Init(blockTemplate, "1", pc, null, new ClusterConfig(), clock, poolAddressDestination, network, false,
+        job.Init(blockTemplate, id, pc, null, new ClusterConfig(), clock, poolAddressDestination, network, coin.IsPseudoPoS,
             coin.ShareMultiplier, coin.CoinbaseHasherValue, coin.HeaderHasherValue, coin.BlockHasherValue);
 
         return (job, worker);
