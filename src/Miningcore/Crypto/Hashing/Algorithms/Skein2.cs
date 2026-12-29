@@ -1,5 +1,6 @@
 using Miningcore.Contracts;
 using Miningcore.Native;
+using Org.BouncyCastle.Crypto.Digests;
 
 namespace Miningcore.Crypto.Hashing.Algorithms;
 
@@ -10,12 +11,30 @@ public unsafe class Skein2 : IHashAlgorithm
     {
         Contract.Requires<ArgumentException>(result.Length >= 32);
 
-        fixed (byte* input = data)
+        // The bundled Windows library does not export skein2.
+        if(OperatingSystem.IsWindows())
         {
-            fixed (byte* output = result)
-            {
-                Multihash.skein2(input, output, (uint)data.Length);
-            }
+            DigestManaged(data, result);
+            return;
         }
+
+        // Older libmultihash builds write the entire 512-bit digest.
+        Span<byte> digest = stackalloc byte[64];
+        fixed (byte* input = data)
+        fixed (byte* output = digest)
+            Multihash.skein2(input, output, (uint) data.Length);
+
+        digest[..32].CopyTo(result);
+    }
+
+    internal static void DigestManaged(ReadOnlySpan<byte> data, Span<byte> result)
+    {
+        var skein = new SkeinDigest(512, 512);
+        Span<byte> digest = stackalloc byte[64];
+        skein.BlockUpdate(data);
+        skein.DoFinal(digest);
+        skein.BlockUpdate(digest);
+        skein.DoFinal(digest);
+        digest[..32].CopyTo(result);
     }
 }

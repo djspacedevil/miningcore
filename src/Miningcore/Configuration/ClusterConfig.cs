@@ -226,6 +226,9 @@ public partial class BitcoinTemplate : CoinTemplate
     /// </summary>
     public string CoinbaseTxComment { get; set; }
 
+    // Legacy templates allow a trailing comment independent of the scriptSig pool tag.
+    public bool SupportsCoinbaseTxComment { get; set; } = true;
+
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public bool HasPayee { get; set; }
 
