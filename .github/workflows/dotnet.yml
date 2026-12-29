@@ -35,3 +35,9 @@ jobs:
       run: MAKEFLAGS=-j2 dotnet build --no-restore src
     - name: Test
       run: dotnet test --logger:"console;verbosity=detailed" --no-build --verbosity normal src
+    - name: Build Docker runtime image
+      run: docker build --pull --build-arg MAKEFLAGS=-j2 -t "miningcore:$GITHUB_SHA" .
+    - name: Verify native libraries in runtime image
+      run: |
+        docker run --rm -i --network none --entrypoint /bin/bash \
+          "miningcore:$GITHUB_SHA" -s < .github/scripts/check-native-libraries.sh
