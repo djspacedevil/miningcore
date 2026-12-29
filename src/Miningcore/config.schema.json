@@ -210,6 +210,22 @@
             "null"
           ]
         },
+        "maxLogFileSizeMb": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50
+        },
+        "maxArchiveFiles": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5
+        },
+        "maxArchiveDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650,
+          "default": 7
+        },
         "perPoolLogFile": {
           "type": "boolean"
         }

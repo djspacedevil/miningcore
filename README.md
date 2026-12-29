@@ -175,6 +175,22 @@ Once you have done this for all of your existing pools you should now restore yo
 
 Create a configuration file `config.json` as described [here](https://github.com/oliverw/miningcore/wiki/Configuration).
 
+#### Log rotation
+
+Miningcore rotates the main, API and individual pool logs on the first write of a new day or when a file reaches the size threshold. These defaults also apply to existing configurations. To override them, add the following fields inside `logging`.
+
+```json
+{
+    "maxLogFileSizeMb": 50,
+    "maxArchiveFiles": 5,
+    "maxArchiveDays": 7
+}
+```
+
+The size is in MiB. Each active log keeps its own dated and numbered archives alongside the original file. Rotation removes archives over either limit. An existing oversized file becomes one archive on the next write, so disk space is reclaimed only when that archive is removed. Idle logs have no scheduled cleanup.
+
+Each file has a background writer with a queue of 4,096 entries. A full queue discards new entries for that file to keep mining responsive. Avoid running external rotation on the same files.
+
 ### Start the Pool
 
 ```console
