@@ -887,6 +887,9 @@ public partial class ClusterLoggingConfig
     public string LogFile { get; set; }
     public string ApiLogFile { get; set; }
     public bool PerPoolLogFile { get; set; }
+    public int MaxLogFileSizeMb { get; set; } = 50;
+    public int MaxArchiveFiles { get; set; } = 5;
+    public int MaxArchiveDays { get; set; } = 7;
     public string LogBaseDirectory { get; set; }
     public bool GPDRCompliant { get; set; }
 }

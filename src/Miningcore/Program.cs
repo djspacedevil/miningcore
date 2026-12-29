@@ -56,8 +56,8 @@ using NLog.Conditions;
 using NLog.Config;
 using NLog.Extensions.Hosting;
 using NLog.Extensions.Logging;
-using NLog.Layouts;
 using NLog.Targets;
+using NLog.Targets.Wrappers;
 using Prometheus;
 using WebSocketManager;
 using ILogger = NLog.ILogger;
@@ -288,6 +288,10 @@ public class Program : BackgroundService
             Console.Error.WriteLine(ex);
 
             await Console.Error.WriteLineAsync("Cluster cannot start. Good Bye!");
+        }
+        finally
+        {
+            LogManager.Flush(TimeSpan.FromSeconds(5));
         }
     }
 
@@ -652,7 +656,13 @@ public class Program : BackgroundService
 
     private static void ConfigureLogging()
     {
-        var config = clusterConfig.Logging;
+        LogManager.Configuration = BuildLoggingConfiguration(clusterConfig, isShareRecoveryMode);
+        logger = LogManager.GetLogger("Core");
+    }
+
+    internal static LoggingConfiguration BuildLoggingConfiguration(ClusterConfig cluster, bool recovery)
+    {
+        var config = cluster.Logging;
         var loggingConfig = new LoggingConfiguration();
 
         if(config != null)
@@ -675,20 +685,15 @@ public class Program : BackgroundService
             loggingConfig.AddRule(level, NLog.LogLevel.Fatal, nullTarget, "Microsoft.Extensions.Hosting.Internal.*", true);
 
             // Api Log
-            if(!string.IsNullOrEmpty(config.ApiLogFile) && !isShareRecoveryMode)
+            if(!string.IsNullOrEmpty(config.ApiLogFile) && !recovery)
             {
-                var target = new FileTarget("file")
-                {
-                    FileName = GetLogPath(config, config.ApiLogFile),
-                    FileNameKind = FilePathKind.Unknown,
-                    Layout = layout
-                };
+                var target = CreateFileTarget(config, "api-file", config.ApiLogFile, layout);
 
                 loggingConfig.AddTarget(target);
                 loggingConfig.AddRule(level, NLog.LogLevel.Fatal, target, "Microsoft.AspNetCore.*", true);
             }
 
-            if(config.EnableConsoleLog || isShareRecoveryMode)
+            if(config.EnableConsoleLog || recovery)
             {
                 if(config.EnableConsoleColors)
                 {
@@ -737,29 +742,19 @@ public class Program : BackgroundService
                 }
             }
 
-            if(!string.IsNullOrEmpty(config.LogFile) && !isShareRecoveryMode)
+            if(!string.IsNullOrEmpty(config.LogFile) && !recovery)
             {
-                var target = new FileTarget("file")
-                {
-                    FileName = GetLogPath(config, config.LogFile),
-                    FileNameKind = FilePathKind.Unknown,
-                    Layout = layout
-                };
+                var target = CreateFileTarget(config, "file", config.LogFile, layout);
 
                 loggingConfig.AddTarget(target);
                 loggingConfig.AddRule(level, NLog.LogLevel.Fatal, target);
             }
 
-            if(config.PerPoolLogFile && !isShareRecoveryMode)
+            if(config.PerPoolLogFile && !recovery)
             {
-                foreach(var poolConfig in clusterConfig.Pools)
+                foreach(var poolConfig in cluster.Pools)
                 {
-                    var target = new FileTarget(poolConfig.Id)
-                    {
-                        FileName = GetLogPath(config, poolConfig.Id + ".log"),
-                        FileNameKind = FilePathKind.Unknown,
-                        Layout = layout
-                    };
+                    var target = CreateFileTarget(config, "pool-" + poolConfig.Id, poolConfig.Id + ".log", layout);
 
                     loggingConfig.AddTarget(target);
                     loggingConfig.AddRule(level, NLog.LogLevel.Fatal, target, poolConfig.Id);
@@ -767,17 +762,30 @@ public class Program : BackgroundService
             }
         }
 
-        LogManager.Configuration = loggingConfig;
-
-        logger = LogManager.GetLogger("Core");
+        return loggingConfig;
     }
 
-    private static Layout GetLogPath(ClusterLoggingConfig config, string name)
+    private static AsyncTargetWrapper CreateFileTarget(ClusterLoggingConfig config, string name, string filename, string layout)
     {
-        if(string.IsNullOrEmpty(config.LogBaseDirectory))
-            return name;
+        var path = Path.Combine(config.LogBaseDirectory ?? string.Empty, filename);
+        var file = new FileTarget
+        {
+            FileName = path,
+            Layout = layout,
+            ArchiveFileName = path + ".archive-{#}",
+            ArchiveEvery = FileArchivePeriod.Day,
+            ArchiveAboveSize = config.MaxLogFileSizeMb * 1024L * 1024,
+            ArchiveNumbering = ArchiveNumberingMode.DateAndSequence,
+            MaxArchiveFiles = config.MaxArchiveFiles,
+            MaxArchiveDays = config.MaxArchiveDays
+        };
 
-        return Path.Combine(config.LogBaseDirectory, name);
+        // Never make share processing wait for disk I/O or archive cleanup.
+        return new AsyncTargetWrapper(name, file)
+        {
+            QueueLimit = 4096,
+            OverflowAction = AsyncTargetWrapperOverflowAction.Discard
+        };
     }
 
     private static async Task PreFlightChecks(IServiceProvider services)
@@ -1062,7 +1070,7 @@ public class Program : BackgroundService
         if(logger != null)
         {
             logger.Error(e.ExceptionObject);
-            LogManager.Flush(TimeSpan.Zero);
+            LogManager.Flush(TimeSpan.FromSeconds(5));
         }
 
         Console.Error.WriteLine("** AppDomain unhandled exception: {0}", e.ExceptionObject);
