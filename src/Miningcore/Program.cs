@@ -352,8 +352,12 @@ public class Program : BackgroundService
         builder.RegisterInstance(gcStats);
 
         // AutoMapper
-        var amConf = new MapperConfiguration(cfg => { cfg.AddProfile(new AutoMapperProfile()); });
-        builder.Register((ctx, parms) => amConf.CreateMapper());
+        builder.Register(ctx => new MapperConfiguration(cfg =>
+        {
+            cfg.LicenseKey = Environment.GetEnvironmentVariable("AUTOMAPPER_LICENSE_KEY");
+            cfg.AddProfile(new AutoMapperProfile());
+        }, ctx.Resolve<Microsoft.Extensions.Logging.ILoggerFactory>())).SingleInstance();
+        builder.Register(ctx => ctx.Resolve<MapperConfiguration>().CreateMapper());
 
         ConfigurePersistence(builder);
     }

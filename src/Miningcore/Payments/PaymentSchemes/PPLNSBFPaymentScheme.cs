@@ -54,6 +54,9 @@ public class PPLNSBFPaymentScheme : IPayoutScheme
         public decimal BlockFinderPercentage { get; set; }
     }
 
+    internal static decimal GetBlockFinderPercentage(Newtonsoft.Json.Linq.JToken config) =>
+        config?.ToObject<Config>()?.BlockFinderPercentage ?? 5.0m;
+
     #region IPayoutScheme
 
     public async Task UpdateBalancesAsync(IDbConnection con, IDbTransaction tx, IMiningPool pool, IPayoutHandler payoutHandler,
@@ -158,7 +161,7 @@ public class PPLNSBFPaymentScheme : IPayoutScheme
         var poolConfig = pool.Config;
         var payoutConfig = poolConfig.PaymentProcessing.PayoutSchemeConfig;
         // calculate the block finder reward (% of the block reward)
-        var blockFinderPercentage = payoutConfig?.ToObject<Config>()?.BlockFinderPercentage ?? 5.0m;
+        var blockFinderPercentage = GetBlockFinderPercentage(payoutConfig);
         var blockFinderReward = blockReward * (blockFinderPercentage / 100);
         var done = false;
         var before = block.Created;

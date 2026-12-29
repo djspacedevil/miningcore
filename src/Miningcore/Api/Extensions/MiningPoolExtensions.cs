@@ -31,7 +31,7 @@ public static class MiningPoolExtensions
         poolInfo.PoolFeePercent = poolConfig.RewardRecipients != null ? (float) poolConfig.RewardRecipients.Sum(x => x.Percentage) : 0;
 
         // strip security critical stuff
-        if(poolInfo.PaymentProcessing.Extra != null)
+        if(poolInfo.PaymentProcessing?.Extra != null)
         {
             var extra = poolInfo.PaymentProcessing.Extra;
             

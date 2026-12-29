@@ -54,12 +54,15 @@ public class AutoMapperProfile : Profile
             .ForMember(dest => dest.Coin, opt => opt.MapFrom(src => src.Template));
 
         CreateMap<PoolStats, Api.Responses.PoolInfo>();
-        CreateMap<PoolStats, Api.Responses.AggregatedPoolStats>();
+        CreateMap<PoolStats, Api.Responses.AggregatedPoolStats>()
+            .ForMember(dest => dest.ValidSharesPerSecond, opt => opt.MapFrom(src => src.SharesPerSecond));
         CreateMap<Block, Api.Responses.Block>();
         CreateMap<MinerSettings, Api.Responses.MinerSettings>();
         CreateMap<Payment, Api.Responses.Payment>();
         CreateMap<BalanceChange, Api.Responses.BalanceChange>();
-        CreateMap<PoolPaymentProcessingConfig, Api.Responses.ApiPoolPaymentProcessingConfig>();
+        CreateMap<PoolPaymentProcessingConfig, Api.Responses.ApiPoolPaymentProcessingConfig>()
+            .ForMember(dest => dest.PayoutSchemeConfig, opt => opt.MapFrom(src =>
+                Api.Responses.ApiPoolPayoutSchemeConfig.FromConfig(src)));
 
         CreateMap<MinerStats, Api.Responses.MinerStats>()
             .ForMember(dest => dest.LastPayment, opt => opt.Ignore())

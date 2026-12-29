@@ -34,31 +34,22 @@ git clone https://github.com/djspacedevil/miningcore
 cd miningcore
 ```
 
-Depending on your OS Version run either of these scripts:
+Use Ubuntu 24.04 or Debian 12 with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The script installs native build dependencies and publishes to `build/`. Compile on a CPU compatible with the deployment host because the native libraries use local CPU features.
 
 ```console
-./build-debian-11.sh
+bash build-linux.sh
 ```
-or
-```console
-./build-debian-12.sh
-```
-or
-```console
-./build-ubuntu-20.04.sh
-```
-or
-```console
-./build-ubuntu-21.04.sh
-```
-or
-```console
-./build-ubuntu-22.04.sh
-```
+
+### Upgrading an existing pool
+
+- Use the ASP.NET Core 10 runtime. Check the [AutoMapper 15 license terms](https://github.com/LuckyPennySoftware/AutoMapper/blob/v15.1.4/LICENSE.md) before deployment. Supply a license key through `AUTOMAPPER_LICENSE_KEY` when required.
+- Pool hashrates and shares per second can now contain fractions. The standard PostgreSQL schema already uses `DOUBLE PRECISION`. Historical API responses average shares per second within each time bucket.
+- New block records measure finder effort from the preceding pool block. Previously stored effort values remain unchanged.
+- The API exposes `paymentProcessing.payoutSchemeConfig.factor` when configured and `blockFinderPercentage` for PPLNSBF. Set the percentage explicitly. The existing payment logic uses 5% when the scheme configuration is absent and 0% when an object omits the percentage.
 
 ## Building on Windows
 
-Download and install the [.NET 6 SDK](https://dotnet.microsoft.com/download/dotnet/6.0)
+Download and install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ```dosbatch
 git clone https://github.com/djspacedevil/miningcore
@@ -68,8 +59,8 @@ build-windows.bat
 
 ### Building in Visual Studio
 
-- Install [Visual Studio 2022](https://www.visualstudio.com/vs/). Visual Studio Community Edition is fine.
-- Open `Miningcore.sln` in Visual Studio
+- Install [Visual Studio with .NET 10 support](https://www.visualstudio.com/vs/). Visual Studio Community Edition is fine.
+- Open `src/Miningcore.sln` in Visual Studio
 
 ## Building using Docker Engine
 In case you don't want to install any dependencies then you can build the app using the official Microsoft .NET SDK Docker image.
@@ -81,14 +72,14 @@ cd miningcore
 Then build using Docker:
 
 ```console
-docker run --rm -v $(pwd):/app -w /app mcr.microsoft.com/dotnet/sdk:6.0 /bin/bash -c 'apt update && apt install cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev -y --no-install-recommends && cd src/Miningcore && dotnet publish -c Release --framework net6.0 -o /app/build/'
+docker run --rm -v $(pwd):/app -w /app mcr.microsoft.com/dotnet/sdk:10.0 /bin/bash -c 'apt update && apt install git cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev -y --no-install-recommends && cd src/Miningcore && dotnet publish -c Release --framework net10.0 -o /app/build/'
 ```
 It will use a Linux container, you will build a Linux executable that will not run on Windows or macOS. You can use a runtime argument (-r) to specify the type of assets that you want to publish (if they don't match the SDK container). The following examples assume you want assets that match your host operating system, and use runtime arguments to ensure that.
 
 For macOS:
 
 ```console
-docker run --rm -v $(pwd):/app -w /app mcr.microsoft.com/dotnet/sdk:6.0 /bin/bash -c 'apt update && apt install cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev -y --no-install-recommends && cd src/Miningcore && dotnet publish -c Release --framework net6.0 -o /app/build/ -r osx-x64 --self-contained false'
+docker run --rm -v $(pwd):/app -w /app mcr.microsoft.com/dotnet/sdk:10.0 /bin/bash -c 'apt update && apt install git cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev -y --no-install-recommends && cd src/Miningcore && dotnet publish -c Release --framework net10.0 -o /app/build/ -r osx-x64 --self-contained false'
 ```
 
 ### Building and Running Miningcore from a container
@@ -119,7 +110,7 @@ docker run -d \
 For Windows using Linux container:
 
 ```console
-docker run --rm -v $(pwd):/app -w /app mcr.microsoft.com/dotnet/sdk:6.0 /bin/bash -c 'apt update && apt install cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev -y --no-install-recommends && cd src/Miningcore && dotnet publish -c Release --framework net6.0 -o /app/build/ -r win-x64 --self-contained false'
+docker run --rm -v $(pwd):/app -w /app mcr.microsoft.com/dotnet/sdk:10.0 /bin/bash -c 'apt update && apt install git cmake clang ninja-build build-essential libssl-dev pkg-config libboost-all-dev libsodium-dev libzmq5 libzmq3-dev golang-go libgmp-dev libc++-dev zlib1g-dev -y --no-install-recommends && cd src/Miningcore && dotnet publish -c Release --framework net10.0 -o /app/build/ -r win-x64 --self-contained false'
 ```
 
 To delete used images and containers you can run after all:

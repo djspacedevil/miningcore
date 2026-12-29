@@ -43,6 +43,13 @@ public class BitcoinWorkerContext : WorkerContextBase
 
     public BitcoinJob GetJob(string jobId)
     {
-        return validJobs.ToArray().FirstOrDefault(x => x.JobId == jobId);
+        // The caller holds the worker lock during lookup and updates.
+        foreach(var job in validJobs)
+        {
+            if(job.JobId == jobId)
+                return job;
+        }
+
+        return null;
     }
 }

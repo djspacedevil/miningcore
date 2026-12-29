@@ -3,6 +3,21 @@ updates:
 - package-ecosystem: nuget
   directory: "/src/Miningcore"
   schedule:
-    interval: monthly
+    interval: weekly
   open-pull-requests-limit: 10
+  target-branch: dev
+- package-ecosystem: nuget
+  directory: "/src/Miningcore.Tests"
+  schedule:
+    interval: weekly
+  target-branch: dev
+- package-ecosystem: github-actions
+  directory: "/"
+  schedule:
+    interval: weekly
+  target-branch: dev
+- package-ecosystem: docker
+  directory: "/"
+  schedule:
+    interval: weekly
   target-branch: dev

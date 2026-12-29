@@ -119,23 +119,16 @@ public class StatsRecorder : BackgroundService
                 // pool miners
                 pool.PoolStats.ConnectedMiners = byMiner.Length; // update connected miners
 
-                // Stats calc windows
-                var timeFrameBeforeFirstShare = ((result.Min(x => x.FirstShare) - timeFrom).TotalSeconds);
-                var timeFrameAfterLastShare   = ((now - result.Max(x => x.LastShare)).TotalSeconds);
-                var timeFrameFirstLastShare   = (hashrateCalculationWindow.TotalSeconds - timeFrameBeforeFirstShare - timeFrameAfterLastShare);
-                //var poolHashTimeFrame         = Math.Floor(TimeFrameFirstLastShare + (TimeFrameBeforeFirstShare / 3) + (TimeFrameAfterLastShare * 3)) ;
-
                 var poolHashTimeFrame = hashrateCalculationWindow.TotalSeconds;
 
                 // pool hashrate
                 var poolHashesAccumulated = result.Sum(x => x.Sum);
                 var poolHashrate = pool.HashrateFromShares(poolHashesAccumulated, poolHashTimeFrame);
-                poolHashrate = Math.Floor(poolHashrate);
-                pool.PoolStats.PoolHashrate = (ulong) poolHashrate;
+                pool.PoolStats.PoolHashrate = poolHashrate;
 
                 // pool shares
                 var poolHashesCountAccumulated = result.Sum(x => x.Count);
-                pool.PoolStats.SharesPerSecond = (int) (poolHashesCountAccumulated / poolHashTimeFrame);
+                pool.PoolStats.SharesPerSecond = Math.Round(poolHashesCountAccumulated / poolHashTimeFrame, 3);
 
                 messageBus.NotifyHashrateUpdated(pool.Config.Id, poolHashrate);
             }
@@ -197,33 +190,32 @@ public class StatsRecorder : BackgroundService
                     // book keeping
                     currentNonZeroMinerWorkers.Add(BuildKey(stats.Miner));
 
-                    foreach (var item in minerHashes)
+                    // miner stats calculation windows
+                    var timeFrameBeforeFirstShare = ((minerHashes.Min(x => x.FirstShare) - timeFrom).TotalSeconds);
+                    var timeFrameAfterLastShare   = ((now - minerHashes.Max(x => x.LastShare)).TotalSeconds);
+
+                    var minerHashTimeFrame = hashrateCalculationWindow.TotalSeconds;
+
+                    if(timeFrameBeforeFirstShare >= (hashrateCalculationWindow.TotalSeconds * 0.1) )
+                        minerHashTimeFrame = Math.Floor(hashrateCalculationWindow.TotalSeconds - timeFrameBeforeFirstShare );
+
+                    if(timeFrameAfterLastShare   >= (hashrateCalculationWindow.TotalSeconds * 0.1) )
+                        minerHashTimeFrame = Math.Floor(hashrateCalculationWindow.TotalSeconds + timeFrameAfterLastShare   );
+
+                    if( (timeFrameBeforeFirstShare >= (hashrateCalculationWindow.TotalSeconds * 0.1)) && (timeFrameAfterLastShare >= (hashrateCalculationWindow.TotalSeconds * 0.1)) )
+                        minerHashTimeFrame = (hashrateCalculationWindow.TotalSeconds - timeFrameBeforeFirstShare + timeFrameAfterLastShare);
+
+                    if(minerHashTimeFrame < 1)
+                        minerHashTimeFrame = 1;
+
+                    foreach(var item in minerHashes)
                     {
                         // set default values
                         stats.Hashrate = 0;
                         stats.SharesPerSecond = 0;
 
-                        // miner stats calculation windows
-                        var timeFrameBeforeFirstShare = ((minerHashes.Min(x => x.FirstShare) - timeFrom).TotalSeconds);
-                        var timeFrameAfterLastShare   = ((now - minerHashes.Max(x => x.LastShare)).TotalSeconds);
-
-                        var minerHashTimeFrame = hashrateCalculationWindow.TotalSeconds;
-
-                        if(timeFrameBeforeFirstShare >= (hashrateCalculationWindow.TotalSeconds * 0.1) )
-                            minerHashTimeFrame = Math.Floor(hashrateCalculationWindow.TotalSeconds - timeFrameBeforeFirstShare );
-
-                        if(timeFrameAfterLastShare   >= (hashrateCalculationWindow.TotalSeconds * 0.1) )
-                            minerHashTimeFrame = Math.Floor(hashrateCalculationWindow.TotalSeconds + timeFrameAfterLastShare   );
-
-                        if( (timeFrameBeforeFirstShare >= (hashrateCalculationWindow.TotalSeconds * 0.1)) && (timeFrameAfterLastShare >= (hashrateCalculationWindow.TotalSeconds * 0.1)) )
-                            minerHashTimeFrame = (hashrateCalculationWindow.TotalSeconds - timeFrameBeforeFirstShare + timeFrameAfterLastShare);
-
-                        if(minerHashTimeFrame < 1)
-                            minerHashTimeFrame = 1;
-
                         // calculate miner/worker stats
                         var minerHashrate = pool.HashrateFromShares(item.Sum, minerHashTimeFrame);
-                        minerHashrate = Math.Floor(minerHashrate);
                         minerTotalHashrate += minerHashrate;
                         stats.Hashrate = minerHashrate;
                         stats.Worker = item.Worker;
